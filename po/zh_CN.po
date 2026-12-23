@@ -1036,6 +1036,20 @@ msgstr "当前位置"
 #~ msgid "Configured timer duration in seconds."
 #~ msgstr "已配置的定时器时长(秒)。"
 
+#: data/ui/alarm-setup-dialog.ui
+msgid "Skip Holidays"
+msgstr "跳过法定节假日"
+
+#: data/ui/alarm-setup-dialog.ui
+msgid "Skip statutory holidays; workday alarms still ring on makeup workdays"
+msgstr "法定节假日不响铃；工作日重复的闹钟在调休上班日照常响铃"
+
+#. Translators: suffix appended to the repeat schedule of an alarm
+#: src/alarm-item.vala
+#, c-format
+msgid "%s · Skip holidays"
+msgstr "%s · 跳过法定节假日"
+
 #~ msgctxt "Alarm"
 #~ msgid "New"
 #~ msgstr "新建"

@@ -1,4 +1,4 @@
-clocks_c_sources = files('cutils.c', 'twilight.c')
+clocks_c_sources = files('cutils.c', 'twilight.c', 'holidays.c')
 
 clocks_c_args = [
   '-DGWEATHER_I_KNOW_THIS_IS_UNSTABLE',
@@ -11,7 +11,7 @@ clocks_c = static_library(
   clocks_c_sources + config_h,
   c_args: clocks_c_args,
   include_directories: config_h_dir,
-  dependencies: [ icu_i18n, icu_uc, gtk, math ],
+  dependencies: [ icu_i18n, icu_uc, gtk, math, json_glib ],
   gnu_symbol_visibility: 'hidden',
 )
 
@@ -29,6 +29,7 @@ clocks_vala_sources = files(
   'alarm-row.vala',
   'alarm-setup-dialog.vala',
   'alarm-sound-model.vala',
+  'holidays.vala',
   'application.vala',
   'clock.vala',
   'geocoding.vala',

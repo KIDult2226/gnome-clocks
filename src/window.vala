@@ -112,6 +112,14 @@ public class Window : Adw.ApplicationWindow {
             stack.visible_child = w;
             alarm_ringing_panel.alarm = a;
             navigation_view.push (alarm_subpage);
+            present ();
+            if (Environment.get_variable ("NIRI_SOCKET") != null) {
+                try {
+                    Process.spawn_command_line_async ("niri msg action power-on-monitors");
+                } catch (SpawnError e) {
+                    warning ("Failed to power on monitors: %s", e.message);
+                }
+            }
         });
 
         // Immediately check if we need to notify the user about alarms

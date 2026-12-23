@@ -99,6 +99,7 @@ public class Face : Adw.Bin, Clocks.Clock {
         });
 
         load ();
+        write_rtc_bridge ();
 
         alarms.items_changed.connect ((position, removed, added) => {
             save ();
@@ -109,14 +110,19 @@ public class Face : Adw.Bin, Clocks.Clock {
 
         // Start ticking...
         Utils.WallClock.get_default ().tick.connect (() => {
+            var changed = false;
             alarms.foreach ((i) => {
                 var a = (Item)i;
                 if (a.tick ()) {
+                    changed = true;
                     if (a.state == Item.State.RINGING) {
                         ring (a);
                     }
                 }
             });
+            if (changed) {
+                write_rtc_bridge ();
+            }
         });
     }
 
@@ -125,6 +131,9 @@ public class Face : Adw.Bin, Clocks.Clock {
     private void connect_item (Item item) {
         item.notify["time"].connect (() => {
             sorted_alarms.sorter.changed (DIFFERENT);
+        });
+        item.notify["state"].connect (() => {
+            write_rtc_bridge ();
         });
     }
 
@@ -136,6 +145,46 @@ public class Face : Adw.Bin, Clocks.Clock {
 
     private void save () {
         settings.set_value ("alarms", alarms.serialize ());
+        write_rtc_bridge ();
+    }
+
+    // Publish the earliest future alarm/snooze to the root RTC helper so the
+    // tablet resumes from s2idle in time to ring.
+    private void write_rtc_bridge () {
+        int64 next_epoch = 0;
+        bool has_next = false;
+        int64 now_epoch = (int64) (new GLib.DateTime.now ()).to_unix ();
+
+        alarms.foreach ((i) => {
+            var a = (Item) i;
+            if (!a.active || a.ring_time == null || a.state == Item.State.RINGING) {
+                return;
+            }
+            int64 epoch = ((GLib.DateTime) a.ring_time).to_unix ();
+            if (epoch <= now_epoch) {
+                return;
+            }
+            if (!has_next || epoch < next_epoch) {
+                next_epoch = epoch;
+                has_next = true;
+            }
+        });
+
+        string payload = has_next
+            ? "{\"version\": 1, \"next_epoch\": " + next_epoch.to_string () + "}\n"
+            : "{\"version\": 1, \"next_epoch\": null}\n";
+        var runtime = GLib.Environment.get_user_runtime_dir ();
+        if (runtime == null) {
+            return;
+        }
+        var dir = GLib.Path.build_filename (runtime, "y900-clock");
+        GLib.DirUtils.create_with_parents (dir, 0700);
+        var path = GLib.Path.build_filename (dir, "rtc.json");
+        try {
+            GLib.FileUtils.set_contents (path, payload);
+        } catch (GLib.FileError e) {
+            warning ("Failed to write RTC bridge %s: %s", path, e.message);
+        }
     }
 
     private void show_ring_time_toast (Item alarm) {
