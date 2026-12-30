@@ -26,6 +26,7 @@ icu_i18n = dependency('icu-i18n', version: '>=60.0')
 icu_uc = dependency('icu-uc', version: '>=60.0')
 libgeoclue = dependency('libgeoclue-2.0', version: '>=2.4')
 libadwaita = dependency ('libadwaita-1', version: '>=1.8.rc')
+json_glib = dependency('json-glib-1.0')
 
 cc = meson.get_compiler('c')
 math = cc.find_library('m', required: false)

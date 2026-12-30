@@ -98,6 +98,8 @@ private class SetupDialog : Adw.Dialog {
     [GtkChild]
     private unowned DayPickerRow repeats;
     [GtkChild]
+    private unowned Adw.SwitchRow skip_holidays;
+    [GtkChild]
     private unowned Adw.Bin am_pm_bin;
     [GtkChild]
     private unowned Adw.Banner banner;
@@ -190,6 +192,7 @@ private class SetupDialog : Adw.Dialog {
         int minute;
         int snooze_minutes;
         int ring_minutes;
+        bool skip_holidays_value;
         File sound_file;
         unowned Utils.Weekdays? days;
 
@@ -203,6 +206,7 @@ private class SetupDialog : Adw.Dialog {
             active = true;
             ring_minutes = 5;
             snooze_minutes = 10;
+            skip_holidays_value = false;
             sound_file = SoundModel.build_default_file ();
         } else {
             name = ((Item) alarm).name;
@@ -212,6 +216,7 @@ private class SetupDialog : Adw.Dialog {
             active = ((Item) alarm).active;
             ring_minutes = ((Item) alarm).ring_minutes;
             snooze_minutes = ((Item) alarm).snooze_minutes;
+            skip_holidays_value = ((Item) alarm).skip_holidays;
             sound_file = ((Item) alarm).sound_file;
         }
 
@@ -240,6 +245,8 @@ private class SetupDialog : Adw.Dialog {
         if (days != null) {
             repeats.load ((Utils.Weekdays) days);
         }
+        skip_holidays.set_active (skip_holidays_value);
+        update_skip_holidays_sensitivity ();
 
         // Set the silent sound.
         var silent_sound = sound_chooser.silent_sound;
@@ -288,6 +295,7 @@ private class SetupDialog : Adw.Dialog {
         alarm.name = name;
         alarm.time = time;
         alarm.days = days;
+        alarm.skip_holidays = !days.empty && skip_holidays.active;
         alarm.snooze_minutes = snooze_item.minutes;
         alarm.ring_minutes = ring_item.minutes;
         alarm.sound_file = (sound != null && sound.file != null) ? sound.file : SoundModel.build_default_file ();
@@ -311,8 +319,13 @@ private class SetupDialog : Adw.Dialog {
         sound_row.update_property (Gtk.AccessibleProperty.VALUE_TEXT, sound != null ? sound.label : "");
     }
 
+    private void update_skip_holidays_sensitivity () {
+        skip_holidays.sensitive = !repeats.store ().empty;
+    }
+
     [GtkCallback]
     private void days_changed () {
+        update_skip_holidays_sensitivity ();
         avoid_duplicate_alarm ();
     }
 

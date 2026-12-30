@@ -56,6 +56,21 @@ private class Item : Object, ContentItem {
 
     public int ring_minutes { get; set; default = 5; }
 
+    private bool _skip_holidays = false;
+    public bool skip_holidays {
+        get {
+            return _skip_holidays;
+        }
+        set {
+            if (_skip_holidays == value) {
+                return;
+            }
+            _skip_holidays = value;
+            notify_property ("skip-holidays");
+            notify_property ("days-label");
+        }
+    }
+
     public File sound_file { get; set; default = SoundModel.build_default_file (); }
 
     public string? name {
@@ -156,7 +171,15 @@ private class Item : Object, ContentItem {
 
     public string? days_label {
          owned get {
-            return days != null ? (string?) ((Utils.Weekdays) days).get_label () : null;
+            if (days == null) {
+                return null;
+            }
+            var label = ((Utils.Weekdays) days).get_label ();
+            if (skip_holidays && label.length > 0) {
+                // Translators: suffix appended to the repeat schedule of an alarm
+                label = _("%s · Skip holidays").printf (label);
+            }
+            return label;
          }
     }
 
@@ -208,6 +231,30 @@ private class Item : Object, ContentItem {
         state = State.READY;
     }
 
+    private bool occurs_on (GLib.DateTime dt) {
+        if (days == null || ((Utils.Weekdays) days).empty) {
+            return true;
+        }
+
+        var weekdays = (Utils.Weekdays) days;
+        var weekday = (Utils.Weekdays.Day) (dt.get_day_of_week () - 1);
+        var selected = weekdays.get (weekday);
+
+        if (!skip_holidays) {
+            return selected;
+        }
+
+        int year, month, day;
+        dt.get_ymd (out year, out month, out day);
+        if (Utils.is_statutory_holiday (year, month, day)) {
+            return false;
+        }
+        if (Utils.is_makeup_workday (year, month, day) && !selected && weekdays.is_weekdays) {
+            return true;
+        }
+        return selected;
+    }
+
     private GLib.DateTime next_ring_time () {
         var wallclock = Utils.WallClock.get_default ();
         var now = wallclock.date_time;
@@ -228,7 +275,7 @@ private class Item : Object, ContentItem {
         } else {
             // Alarm with at least one day set.
             // Find the next possible day for ringing
-            while (dt.compare (now) <= 0 || ! ((Utils.Weekdays) days).get ((Utils.Weekdays.Day) (dt.get_day_of_week () - 1))) {
+            while (dt.compare (now) <= 0 || !occurs_on (dt)) {
                 dt = dt.add_days (1);
             }
         }
@@ -308,6 +355,7 @@ private class Item : Object, ContentItem {
         if (ring_time != null)
             builder.add ("{sv}", "ring_time", new GLib.Variant.string (((!) ring_time).format_iso8601 ()));
         builder.add ("{sv}", "days", ((Utils.Weekdays) days).serialize ());
+        builder.add ("{sv}", "skip_holidays", new GLib.Variant.boolean (skip_holidays));
         builder.add ("{sv}", "snooze_minutes", new GLib.Variant.int32 (snooze_minutes));
         builder.add ("{sv}", "ring_minutes", new GLib.Variant.int32 (ring_minutes));
         builder.add ("{sv}", "sound_uri", new GLib.Variant.take_string (sound_file.get_uri ()));
@@ -325,6 +373,7 @@ private class Item : Object, ContentItem {
         GLib.DateTime? ring_time = null;
         int snooze_minutes = 10;
         int ring_minutes = 5;
+        bool skip_holidays = false;
         File? sound_file = null;
         Utils.Weekdays? days = null;
 
@@ -344,6 +393,8 @@ private class Item : Object, ContentItem {
                 ring_time = new GLib.DateTime.from_iso8601 ((string) val, null);
             } else if (key == "days") {
                 days = Utils.Weekdays.deserialize (val);
+            } else if (key == "skip_holidays") {
+                skip_holidays = (bool) val;
             } else if (key == "snooze_minutes") {
                 snooze_minutes = (int32) val;
             } else if (key == "ring_minutes") {
@@ -364,6 +415,7 @@ private class Item : Object, ContentItem {
                 alarm.ring_time = ring_time;
             }
             alarm.days = days;
+            alarm.skip_holidays = skip_holidays;
             alarm.ring_minutes = ring_minutes;
             alarm.snooze_minutes = snooze_minutes;
             // Prior to 50 alarms only had one sound. If there is no

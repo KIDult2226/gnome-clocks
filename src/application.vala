@@ -21,6 +21,7 @@ namespace Clocks {
 public class Application : Adw.Application {
     const OptionEntry[] OPTION_ENTRIES = {
         { "version", 'v', 0, OptionArg.NONE, null, N_("Print version information and exit"), null },
+        { "background", 0, 0, OptionArg.NONE, null, N_("Start hidden in the background for alarms"), null },
         { (string) null }
     };
 
@@ -36,6 +37,7 @@ public class Application : Adw.Application {
     private World.ShellWorldClocks world_clocks;
     private uint world_clocks_id = 0;
     private Window? window;
+    private bool start_background = false;
     private List<string> system_notifications;
 
     private Window ensure_window () ensures (window != null) {
@@ -97,6 +99,12 @@ public class Application : Adw.Application {
         base.activate ();
 
         var win = ensure_window ();
+        if (start_background) {
+            // Started by the user service: create the window (so alarm timers
+            // and the ringing panel exist) but keep it hidden until needed.
+            start_background = false;
+            return;
+        }
         win.present ();
     }
 
@@ -118,6 +126,10 @@ public class Application : Adw.Application {
         if (options.contains ("version")) {
             print ("%s %s\n", (string) Environment.get_application_name (), Config.VERSION);
             return 0;
+        }
+
+        if (options.contains ("background")) {
+            start_background = true;
         }
 
         return -1;

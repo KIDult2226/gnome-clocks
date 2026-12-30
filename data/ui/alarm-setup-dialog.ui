@@ -120,6 +120,12 @@
                               </object>
                             </child>
                             <child>
+                              <object class="AdwSwitchRow" id="skip_holidays">
+                                <property name="title" translatable="yes">Skip Holidays</property>
+                                <property name="subtitle" translatable="yes">Skip statutory holidays; workday alarms still ring on makeup workdays</property>
+                              </object>
+                            </child>
+                            <child>
                               <object class="AdwEntryRow" id="name_entry">
                                 <property name="title" translatable="yes">Name</property>
                                 <signal name="changed" handler="entry_changed" object="ClocksAlarmSetupDialog" swapped="no"/>
